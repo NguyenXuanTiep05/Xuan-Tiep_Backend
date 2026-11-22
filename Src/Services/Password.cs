@@ -8,6 +8,7 @@ namespace XuanTiepApi.Src.Services;
 public static class Password
 {
     private static string _connectionString = "";
+    private static readonly string _dummyHash = BCrypt.Net.BCrypt.HashPassword("dummy");
     public static void SetConn(string conn) { _connectionString = conn; }
     public static bool Compare(LoginRequest lgr, out Guid? id, out string? role)
     {
@@ -26,6 +27,7 @@ public static class Password
             return isValid;
 
         }
+        BCrypt.Net.BCrypt.Verify(lgr.Password, _dummyHash);
         id = null;
         role = null;
         return false;

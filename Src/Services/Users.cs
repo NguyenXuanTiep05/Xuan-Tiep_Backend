@@ -18,7 +18,7 @@ public static class Users
 	{
 		using var connection = new MySqlConnection(connectionStr);
 		connection.Open();
-		using var command = new MySqlCommand("SELECT b.id, b.role, b.username FROM db.refresh_tokens AS a INNER JOIN db.users AS b ON a.user_id = b.id WHERE a.token_hash = @token", connection);
+		using var command = new MySqlCommand("SELECT b.id, b.role, b.username FROM db.refresh_tokens AS a INNER JOIN db.users AS b ON a.user_id = b.id WHERE a.token_hash = @token AND a.valid_to >= UTC_TIMESTAMP() AND b.is_active = 1", connection);
 		command.Parameters.AddWithValue("@token", HashToken(token));
 		using MySqlDataReader reader = command.ExecuteReader();
 		if (!reader.Read())

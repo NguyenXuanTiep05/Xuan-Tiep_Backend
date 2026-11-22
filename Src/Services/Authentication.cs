@@ -37,21 +37,20 @@ public static class Authentication
 
 		return new JwtSecurityTokenHandler().WriteToken(token);
 	}
-	public static void SaveRefreshToken(string connectionStr,string token, string username)
+	public static string GenerateRefreshToken() =>
+	    Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+
+	public static void SaveRefreshToken(string connectionStr, string token, Guid userId)
 	{
-		token = HashToken(token);
 		using var connection = new MySqlConnection(connectionStr);
 		connection.Open();
 		using var command = new MySqlCommand("""
 		    INSERT INTO db.refresh_tokens (token_hash, user_id, valid_to, created_at)
-		    SELECT @tokenHash, id, UTC_TIMESTAMP() + INTERVAL 30 DAY, UTC_TIMESTAMP()
-		    FROM db.users
-		    WHERE username = @username
-		    LIMIT 1;
+		    VALUES (@tokenHash, @userId, UTC_TIMESTAMP() + INTERVAL 30 DAY, UTC_TIMESTAMP());
 		    """, connection);
 
-		command.Parameters.AddWithValue("@tokenHash", token);
-		command.Parameters.AddWithValue("@username", username);
+		command.Parameters.AddWithValue("@tokenHash", HashToken(token));
+		command.Parameters.AddWithValue("@userId", userId);
 		command.ExecuteNonQuery();
 	}
 	public static void DeleteRefreshToken(string connectionStr,string token)
@@ -68,21 +67,37 @@ public static class Authentication
 		command.ExecuteNonQuery();
 	}
 
-	public static void UpdateRefreshToken(string connectionStr,string oldToken,string newToken)
+	public static void UpdateRefreshToken(string connectionStr, string oldToken, string newToken, Guid userId)
 	{
 		using var connection = new MySqlConnection(connectionStr);
 		connection.Open();
-		using var command = new MySqlCommand("""
+		using var revoke = new MySqlCommand("""
 		    UPDATE db.refresh_tokens
-		    SET token_hash = @tokenHash WHERE token_hash = @oldTokenHash AND revoked_at IS NULL AND valid_to >= UTC_TIMESTAMP();
+		    SET revoked_at = UTC_TIMESTAMP()
+		    WHERE token_hash = @oldTokenHash AND revoked_at IS NULL;
 		    """, connection);
-
-		command.Parameters.AddWithValue("@tokenHash", HashToken(newToken));
-		command.Parameters.AddWithValue("@oldTokenHash",HashToken(oldToken));
-		if (command.ExecuteNonQuery() != 1)
+		revoke.Parameters.AddWithValue("@oldTokenHash", HashToken(oldToken));
+		if (revoke.ExecuteNonQuery() != 1)
 		{
-			throw new InvalidOperationException("Refresh token was doesnt exist");
+			using var revokeAll = new MySqlCommand("""
+			    UPDATE db.refresh_tokens
+			    SET revoked_at = UTC_TIMESTAMP()
+			    WHERE user_id = @userId AND revoked_at IS NULL;
+			    """, connection);
+			revokeAll.Parameters.AddWithValue("@userId", userId);
+			revokeAll.ExecuteNonQuery();
+			throw new InvalidOperationException("Refresh token was already used");
 		}
+
+		using var insert = new MySqlCommand("""
+		    INSERT INTO db.refresh_tokens (token_hash, user_id, valid_to, created_at)
+		    SELECT @tokenHash, user_id, valid_to, UTC_TIMESTAMP()
+		    FROM db.refresh_tokens
+		    WHERE token_hash = @oldTokenHash;
+		    """, connection);
+		insert.Parameters.AddWithValue("@tokenHash", HashToken(newToken));
+		insert.Parameters.AddWithValue("@oldTokenHash", HashToken(oldToken));
+		insert.ExecuteNonQuery();
 	}
 	public static string HashToken(string token) =>
 	    Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));

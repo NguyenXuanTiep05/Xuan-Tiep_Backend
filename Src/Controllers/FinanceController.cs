@@ -39,9 +39,9 @@ public class FinanceController : ControllerBase
 			}
 			return Ok(results);
 		}
-		catch (MySqlException ex)
+		catch (MySqlException)
 		{
-			return StatusCode(500, new { message = "Database error.", detail = ex.Message });
+			return StatusCode(500, new { message = "Database error." });
 		}
 	}
 
@@ -58,9 +58,9 @@ public class FinanceController : ControllerBase
 			return Ok(resutls);
 
 		}
-		catch (MySqlException ex)
+		catch (MySqlException)
 		{
-			return StatusCode(500, new { message = "Database error.", detail = ex.Message });
+			return StatusCode(500, new { message = "Database error." });
 		}
 	}
 
@@ -77,9 +77,9 @@ public class FinanceController : ControllerBase
 			return Ok(resutls);
 
 		}
-		catch (MySqlException ex)
+		catch (MySqlException)
 		{
-			return StatusCode(500, new { message = "Database error.", detail = ex.Message });
+			return StatusCode(500, new { message = "Database error." });
 		}
 	}
 [HttpGet("overview")]
@@ -99,9 +99,9 @@ public async Task<IActionResult> GetFinanceOverviewAsync()
         }
         return Ok(results);
     }
-    catch (MySqlException ex)
+    catch (MySqlException)
     {
-        return StatusCode(500, new { message = "Database error.", detail = ex.Message });
+        return StatusCode(500, new { message = "Database error." });
     }
 }
 
@@ -114,9 +114,9 @@ public async Task<IActionResult> GetFinanceOverviewAsync()
 			Guid newId = await Finances.CreateFinanceIncome(_connections.Default!, CurrentUserId, request);
 			return Ok(new { message = newId });
 		}
-		catch (MySqlException ex)
+		catch (MySqlException)
 		{
-			return StatusCode(500, new { message = "Database error.", detail = ex.Message });
+			return StatusCode(500, new { message = "Database error." });
 		}
 	}
 
@@ -128,9 +128,9 @@ public async Task<IActionResult> GetFinanceOverviewAsync()
 			Guid newId = await Finances.CreateFinanceExpense(_connections.Default!, CurrentUserId, request);
 			return Ok(new { message = newId });
 		}
-		catch (MySqlException ex)
+		catch (MySqlException)
 		{
-			return StatusCode(500, new { message = "Database error.", detail = ex.Message });
+			return StatusCode(500, new { message = "Database error." });
 		}
 	}
 
@@ -146,7 +146,7 @@ public async Task<IActionResult> GetFinanceOverviewAsync()
 		catch (MySqlException ex)
 		{
 			Console.WriteLine(ex.Message);
-			return StatusCode(500, new { message = "Database error.", detail = ex.Message });
+			return StatusCode(500, new { message = "Database error." });
 		}
 	}
 }
