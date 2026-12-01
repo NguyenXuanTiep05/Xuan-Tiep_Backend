@@ -17,26 +17,25 @@ public static class Finances
 
 		using var command = new MySqlCommand("""
 			    SELECT
-			        i.user_id,
-			        i.currency,
-			        COALESCE(i.total_income, 0) AS total_income,
-			        COALESCE(e.total_expenses, 0) AS total_expenses,
-			        COALESCE(i.total_income, 0) - COALESCE(e.total_expenses, 0) AS net
+			        user_id,
+			        currency,
+			        SUM(income) AS total_income,
+			        SUM(expense) AS total_expenses,
+			        SUM(income) - SUM(expense) AS net
 			    FROM (
-			        SELECT user_id, currency, SUM(value) AS total_income
+			        SELECT user_id, currency, value AS income, 0 AS expense
 			        FROM finance_income
-			        WHERE date_ >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
+			        WHERE user_id = @id
+			          AND date_ >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
 			          AND date_ < DATE_FORMAT(CURDATE() + INTERVAL 1 MONTH, '%Y-%m-01')
-			        GROUP BY user_id, currency
-			    ) i
-			    LEFT JOIN (
-			        SELECT user_id, currency, SUM(value) AS total_expenses
-			        FROM finance_expenses 
-			        WHERE date_ >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
+			        UNION ALL
+			        SELECT user_id, currency, 0, value
+			        FROM finance_expenses
+			        WHERE user_id = @id
+			          AND date_ >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
 			          AND date_ < DATE_FORMAT(CURDATE() + INTERVAL 1 MONTH, '%Y-%m-01')
-			        GROUP BY user_id, currency
-			    ) e ON i.user_id = e.user_id AND i.currency = e.currency
-			    WHERE i.user_id = @id
+			    ) records
+			    GROUP BY user_id, currency
 			    """, connection);
 		command.Parameters.AddWithValue("@id", userId);
 		var results = new List<FinanceSummaryResponseDto>();
