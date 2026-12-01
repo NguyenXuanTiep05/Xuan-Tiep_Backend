@@ -21,7 +21,7 @@ public static class Finances
 			        currency,
 			        SUM(income) AS total_income,
 			        SUM(expense) AS total_expenses,
-			        SUM(income) - SUM(expense) AS net
+			        SUM(income) + SUM(expense) AS net
 			    FROM (
 			        SELECT user_id, currency, value AS income, 0 AS expense
 			        FROM finance_income
