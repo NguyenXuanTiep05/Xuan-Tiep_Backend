@@ -27,18 +27,18 @@ public class FinanceController : ControllerBase
 	}
 
 	[HttpGet("summary")]
-	public async Task<IActionResult> GetFinanceSummaryAsync()
-	{
+    public async Task<IActionResult> GetFinanceSummaryAsync([FromQuery] FinanceRequest request)
+    {
 
-		try
-		{
-			var results = await Finances.FinanceSummaryAsync(_connections.Default!, CurrentUserId);
-			if (results == null)
-			{
-				return NotFound(new { message = "There seems to be no records for you." });
-			}
-			return Ok(results);
-		}
+        try
+        {
+            var results = await Finances.FinanceSummaryAsync(_connections.Default!, CurrentUserId, request.DateFrom, request.DateTo);
+            if (results == null)
+            {
+                return NotFound(new { message = "There seems to be no records for you." });
+            }
+            return Ok(results);
+        }
 		catch (MySqlException)
 		{
 			return StatusCode(500, new { message = "Database error." });
@@ -46,18 +46,18 @@ public class FinanceController : ControllerBase
 	}
 
 	[HttpGet("income")]
-	public async Task<IActionResult> GetFinanceIncomeAsync()
-	{
-		try
-		{
-			var resutls = await Finances.FinanceIncomeAsync(_connections.Default!, CurrentUserId);
-			if (resutls == null)
-			{
-				return NotFound(new { message = "There seems to be no records for you." });
-			}
-			return Ok(resutls);
+    public async Task<IActionResult> GetFinanceIncomeAsync([FromQuery] FinanceRequest request)
+    {
+        try
+        {
+            var resutls = await Finances.FinanceIncomeAsync(_connections.Default!, CurrentUserId, request.DateFrom, request.DateTo);
+            if (resutls == null)
+            {
+                return NotFound(new { message = "There seems to be no records for you." });
+            }
+            return Ok(resutls);
 
-		}
+        }
 		catch (MySqlException)
 		{
 			return StatusCode(500, new { message = "Database error." });
@@ -65,52 +65,52 @@ public class FinanceController : ControllerBase
 	}
 
 	[HttpGet("expenses")]
-	public async Task<IActionResult> GetFinanceExpensesAsync()
-	{
-		try
-		{
-			var resutls = await Finances.FinanceExpensesAsync(_connections.Default!, CurrentUserId);
-			if (resutls == null)
-			{
-				return NotFound(new { message = "There seems to be no records for you." });
-			}
-			return Ok(resutls);
+    public async Task<IActionResult> GetFinanceExpensesAsync([FromQuery] FinanceRequest request)
+    {
+        try
+        {
+            var resutls = await Finances.FinanceExpensesAsync(_connections.Default!, CurrentUserId, request.DateFrom, request.DateTo);
+            if (resutls == null)
+            {
+                return NotFound(new { message = "There seems to be no records for you." });
+            }
+            return Ok(resutls);
 
-		}
+        }
 		catch (MySqlException)
 		{
 			return StatusCode(500, new { message = "Database error." });
 		}
 	}
-[HttpGet("overview")]
-public async Task<IActionResult> GetFinanceOverviewAsync()
-{
-    try
+    [HttpGet("overview")]
+    public async Task<IActionResult> GetFinanceOverviewAsync([FromQuery] FinanceRequest request)
     {
-        var results = await Finances.FinanceOverviewAsync(_connections.Default!, CurrentUserId);
-        if (results == null)
+        try
         {
-            return Ok(new FinanceOverviewResponseDto
+            var results = await Finances.FinanceOverviewAsync(_connections.Default!, CurrentUserId, request.DateFrom, request.DateTo);
+            if (results == null)
             {
-                Income = new List<FinanceRecordResponseDto>(),
-                Expenses = new List<FinanceRecordResponseDto>(),
-                Summary = new FinanceSummaryResponseDto { TotalIncome = 0, TotalExpenses = 0 }
-            });
+                return Ok(new FinanceOverviewResponseDto
+                {
+                    Income = new List<FinanceRecordResponseDto>(),
+                    Expenses = new List<FinanceRecordResponseDto>(),
+                    Summary = new FinanceSummaryResponseDto { TotalIncome = 0, TotalExpenses = 0 }
+                });
+            }
+            return Ok(results);
         }
-        return Ok(results);
+        catch (MySqlException)
+        {
+            return StatusCode(500, new { message = "Database error." });
+        }
     }
-    catch (MySqlException)
+
+
+    [HttpPost("create_income")]
+    public async Task<IActionResult> CreateFinanceIncome([FromBody] CreateFinanceRecordDto request)
     {
-        return StatusCode(500, new { message = "Database error." });
-    }
-}
-
-
-	[HttpPost("create_income")]
-	public async Task<IActionResult> CreateFinanceIncome([FromBody] CreateFinanceRecordDto request)
-	{
-		try
-		{
+        try
+        {
 			Guid newId = await Finances.CreateFinanceIncome(_connections.Default!, CurrentUserId, request);
 			return Ok(new { message = newId });
 		}

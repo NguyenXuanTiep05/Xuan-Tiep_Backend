@@ -10,12 +10,13 @@ namespace XuanTiepApi.Src.Services;
 
 public static class Finances
 {
-	public async static Task<FinanceSummaryResponseDto?> FinanceSummaryAsync(string connectionStr, Guid userId)
-	{
-		using var connection = new MySqlConnection(connectionStr);
-		await connection.OpenAsync();
 
-		using var command = new MySqlCommand("""
+    public async static Task<FinanceSummaryResponseDto?> FinanceSummaryAsync(string connectionStr, Guid userId, DateOnly dateFrom, DateOnly dateTo)
+    {
+        using var connection = new MySqlConnection(connectionStr);
+        await connection.OpenAsync();
+
+        using var command = new MySqlCommand("""
 			    SELECT
 			        user_id,
 			        currency,
@@ -26,28 +27,30 @@ public static class Finances
 			        SELECT user_id, currency, value AS income, 0 AS expense
 			        FROM finance_income
 			        WHERE user_id = @id
-			          AND date_ >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
-			          AND date_ < DATE_FORMAT(CURDATE() + INTERVAL 1 MONTH, '%Y-%m-01')
+			          AND date_ >= @dateFrom
+			          AND date_ < @dateTo + INTERVAL 1 DAY
 			        UNION ALL
 			        SELECT user_id, currency, 0, value
 			        FROM finance_expenses
 			        WHERE user_id = @id
-			          AND date_ >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
-			          AND date_ < DATE_FORMAT(CURDATE() + INTERVAL 1 MONTH, '%Y-%m-01')
+			          AND date_ >= @dateFrom
+			          AND date_ < @dateTo + INTERVAL 1 DAY
 			    ) records
 			    GROUP BY user_id, currency
 			    """, connection);
 		command.Parameters.AddWithValue("@id", userId);
-		var results = new List<FinanceSummaryResponseDto>();
+        command.Parameters.AddWithValue("@dateFrom", dateFrom);
+        command.Parameters.AddWithValue("@dateTo", dateTo);
+        var results = new List<FinanceSummaryResponseDto>();
 
-		using var reader = await command.ExecuteReaderAsync();
-		while (await reader.ReadAsync())
-		{
-			results.Add(new FinanceSummaryResponseDto
-			{
-				UserId = reader.GetGuid("user_id"),
-				Currency = reader.GetString("currency"),
-				TotalIncome = reader.GetDouble("total_income"),
+        using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            results.Add(new FinanceSummaryResponseDto
+            {
+                UserId = reader.GetGuid("user_id"),
+                Currency = reader.GetString("currency"),
+                TotalIncome = reader.GetDouble("total_income"),
 				TotalExpenses = reader.GetDouble("total_expenses"),
 				Net = reader.GetDouble("net")
 			});
@@ -58,27 +61,29 @@ public static class Finances
 		return results[0];
 	}
 
-	public async static Task<List<FinanceRecordResponseDto>?> FinanceIncomeAsync(string connectionStr, Guid userId)
-	{
-		using var connection = new MySqlConnection(connectionStr);
-		await connection.OpenAsync();
+    public async static Task<List<FinanceRecordResponseDto>?> FinanceIncomeAsync(string connectionStr, Guid userId, DateOnly dateFrom, DateOnly dateTo)
+    {
+        using var connection = new MySqlConnection(connectionStr);
+        await connection.OpenAsync();
 
-		using var command = new MySqlCommand("""
+        using var command = new MySqlCommand("""
 				SELECT id, value, currency, description, date_ FROM finance_income
-				WHERE date_ >= DATE_FORMAT(CURDATE(), '%Y-%m-01')  AND date_ < DATE_FORMAT(CURDATE() + INTERVAL 1 MONTH, '%Y-%m-01')
+				WHERE date_ >= @dateFrom  AND date_ < @dateTo + INTERVAL 1 DAY
 				AND user_id = @userId
 				ORDER BY date_ DESC;
 		""", connection);
 
 		command.Parameters.AddWithValue("@userId", userId);
+        command.Parameters.AddWithValue("@dateFrom", dateFrom);
+        command.Parameters.AddWithValue("@dateTo", dateTo);
 
-		using var reader = await command.ExecuteReaderAsync();
-		var results = new List<FinanceRecordResponseDto>();
+        using var reader = await command.ExecuteReaderAsync();
+        var results = new List<FinanceRecordResponseDto>();
 
-		while (await reader.ReadAsync())
-		{
-			results.Add(new FinanceRecordResponseDto
-			{
+        while (await reader.ReadAsync())
+        {
+            results.Add(new FinanceRecordResponseDto
+            {
 				RecordId = reader.GetGuid("id"),
 				Value = reader.GetDecimal("value"),
 				Currency = reader.GetString("currency"),
@@ -93,27 +98,29 @@ public static class Finances
 		return results;
 
 	}
-	public async static Task<List<FinanceRecordResponseDto>?> FinanceExpensesAsync(string connectionStr, Guid userId)
-	{
-		using var connection = new MySqlConnection(connectionStr);
-		await connection.OpenAsync();
+    public async static Task<List<FinanceRecordResponseDto>?> FinanceExpensesAsync(string connectionStr, Guid userId, DateOnly dateFrom, DateOnly dateTo)
+    {
+        using var connection = new MySqlConnection(connectionStr);
+        await connection.OpenAsync();
 
-		using var command = new MySqlCommand("""
+        using var command = new MySqlCommand("""
 				SELECT id, value, currency, description, date_ FROM finance_expenses
-				WHERE date_ >= DATE_FORMAT(CURDATE(), '%Y-%m-01')  AND date_ < DATE_FORMAT(CURDATE() + INTERVAL 1 MONTH, '%Y-%m-01')
+				WHERE date_ >= @dateFrom  AND date_ < @dateTo + INTERVAL 1 DAY
 				AND user_id = @userId
 				ORDER BY date_ DESC;
 		""", connection);
 
 		command.Parameters.AddWithValue("@userId", userId);
+        command.Parameters.AddWithValue("@dateFrom", dateFrom);
+        command.Parameters.AddWithValue("@dateTo", dateTo);
 
-		using var reader = await command.ExecuteReaderAsync();
-		var results = new List<FinanceRecordResponseDto>();
+        using var reader = await command.ExecuteReaderAsync();
+        var results = new List<FinanceRecordResponseDto>();
 
-		while (await reader.ReadAsync())
-		{
-			results.Add(new FinanceRecordResponseDto
-			{
+        while (await reader.ReadAsync())
+        {
+            results.Add(new FinanceRecordResponseDto
+            {
 				RecordId = reader.GetGuid("id"),
 				Value = reader.GetDecimal("value"),
 				Currency = reader.GetString("currency"),
@@ -130,30 +137,30 @@ public static class Finances
 	}
 
 
-	public static async Task<FinanceOverviewResponseDto?> FinanceOverviewAsync(string connection, Guid userId)
-	{
-		var income = await FinanceIncomeAsync(connection, userId);
-		var expenses = await FinanceExpensesAsync(connection, userId);
-		var summary = await FinanceSummaryAsync(connection, userId);
-		if (summary == null) return null;
+    public static async Task<FinanceOverviewResponseDto?> FinanceOverviewAsync(string connection, Guid userId, DateOnly dateFrom, DateOnly dateTo)
+    {
+        var income = await FinanceIncomeAsync(connection, userId, dateFrom, dateTo);
+        var expenses = await FinanceExpensesAsync(connection, userId, dateFrom, dateTo);
+        var summary = await FinanceSummaryAsync(connection, userId, dateFrom, dateTo);
+        if (summary == null) return null;
 
-		var results = new FinanceOverviewResponseDto
-		{
-			Income = income,
-			Expenses = expenses,
-			Summary = summary
-		};
+        var results = new FinanceOverviewResponseDto
+        {
+            Income = income,
+            Expenses = expenses,
+            Summary = summary
+        };
 
-		return results;
-	}
+        return results;
+    }
 
 
 
-	public static async Task<Guid> CreateFinanceIncome(string connectionStr, Guid userId, CreateFinanceRecordDto incomeRequest)
-	{
-		using var connection = new MySqlConnection(connectionStr);
-		await connection.OpenAsync();
-		using var command = new MySqlCommand("""
+    public static async Task<Guid> CreateFinanceIncome(string connectionStr, Guid userId, CreateFinanceRecordDto incomeRequest)
+    {
+        using var connection = new MySqlConnection(connectionStr);
+        await connection.OpenAsync();
+        using var command = new MySqlCommand("""
 					INSERT INTO finance_income (value, currency, description, date_, user_id)
 					VALUES (@value, "CZK", @description, NOW(), @user_id)
 					RETURNING id;
