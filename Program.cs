@@ -59,21 +59,21 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                     context.Token = context.Request.Cookies["token"];
                     return Task.CompletedTask;
                 },
-				OnAuthenticationFailed = context =>
-				{
-				    if (context.Exception is SecurityTokenExpiredException)
-				    {
-				        context.Response.Headers.Append("Token-Expired", "true");
-				    }
-				    return Task.CompletedTask;
-				}
+                OnAuthenticationFailed = context =>
+                {
+                    if (context.Exception is SecurityTokenExpiredException)
+                    {
+                        context.Response.Headers.Append("Token-Expired", "true");
+                    }
+                    return Task.CompletedTask;
+                }
             };
             options.TokenValidationParameters = new TokenValidationParameters
             {
                 ValidateIssuer = true,
                 ValidateAudience = true,
                 ValidateLifetime = true,
-				ClockSkew = TimeSpan.Zero,
+                ClockSkew = TimeSpan.Zero,
                 ValidateIssuerSigningKey = true,
                 ValidIssuer = builder.Configuration["Jwt:Issuer"],
                 ValidAudience = builder.Configuration["Jwt:Audience"],
@@ -92,12 +92,12 @@ builder.Services.AddCors(options =>
     {
         var origins = builder.Environment.IsDevelopment()
             ? new[] { "http://localhost:3000" }
-            : new[] { "https://xuan-tiep.com" };
+            : new[] { "https://app.xuan-tiep.com" };
         policy.WithOrigins(origins)
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials()
-			  .WithExposedHeaders("Token-Expired");
+              .WithExposedHeaders("Token-Expired");
     });
 });
 
