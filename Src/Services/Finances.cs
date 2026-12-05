@@ -67,10 +67,12 @@ public static class Finances
         await connection.OpenAsync();
 
         using var command = new MySqlCommand("""
-				SELECT id, value, currency, description, date_ FROM finance_income
-				WHERE date_ >= @dateFrom  AND date_ < @dateTo + INTERVAL 1 DAY
-				AND user_id = @userId
-				ORDER BY date_ DESC;
+				SELECT i.id, i.value, i.currency, i.description, i.date_, c.category
+				FROM finance_income i
+				LEFT JOIN finance_categories c ON c.id = i.category_id
+				WHERE i.date_ >= @dateFrom  AND i.date_ < @dateTo + INTERVAL 1 DAY
+				AND i.user_id = @userId
+				ORDER BY i.date_ DESC;
 		""", connection);
 
 		command.Parameters.AddWithValue("@userId", userId);
@@ -89,7 +91,8 @@ public static class Finances
 				Currency = reader.GetString("currency"),
 				Description = reader.GetString("description"),
 				Date = reader.GetDateTime("date_"),
-				Type = "income"
+				Type = "income",
+				Category = reader["category"] as string
 			});
 		}
 
@@ -104,10 +107,12 @@ public static class Finances
         await connection.OpenAsync();
 
         using var command = new MySqlCommand("""
-				SELECT id, value, currency, description, date_ FROM finance_expenses
-				WHERE date_ >= @dateFrom  AND date_ < @dateTo + INTERVAL 1 DAY
-				AND user_id = @userId
-				ORDER BY date_ DESC;
+				SELECT e.id, e.value, e.currency, e.description, e.date_, c.category
+				FROM finance_expenses e
+				LEFT JOIN finance_categories c ON c.id = e.category_id
+				WHERE e.date_ >= @dateFrom  AND e.date_ < @dateTo + INTERVAL 1 DAY
+				AND e.user_id = @userId
+				ORDER BY e.date_ DESC;
 		""", connection);
 
 		command.Parameters.AddWithValue("@userId", userId);
@@ -126,7 +131,8 @@ public static class Finances
 				Currency = reader.GetString("currency"),
 				Description = reader.GetString("description"),
 				Date = reader.GetDateTime("date_"),
-				Type = "expense"
+				Type = "expense",
+				Category = reader["category"] as string
 			});
 		}
 
@@ -161,30 +167,73 @@ public static class Finances
         using var connection = new MySqlConnection(connectionStr);
         await connection.OpenAsync();
         using var command = new MySqlCommand("""
-					INSERT INTO finance_income (value, currency, description, date_, user_id)
-					VALUES (@value, "CZK", @description, NOW(), @user_id)
+					INSERT INTO finance_income (value, currency, description, date_, user_id, category_id)
+					SELECT @value, "CZK", @description, NOW(), @user_id, id
+					FROM finance_categories
+					WHERE category = @category AND type = 'income'
+					LIMIT 1
 					RETURNING id;
 					""", connection);
 		command.Parameters.AddWithValue("@value", incomeRequest.Value);
 		command.Parameters.AddWithValue("@description", incomeRequest.Description);
 		command.Parameters.AddWithValue("@user_id", userId);
+		command.Parameters.AddWithValue("@category", incomeRequest.Category);
 
-		return Guid.Parse((await command.ExecuteScalarAsync())!.ToString()!);
+		var newId = await command.ExecuteScalarAsync();
+		if (newId == null)
+		{
+			throw new ArgumentException("This is not a valid category.");
+		}
+		return Guid.Parse(newId.ToString()!);
 	}
 	public static async Task<Guid> CreateFinanceExpense(string connectionStr, Guid userId, CreateFinanceRecordDto incomeRequest)
     {
         using var connection = new MySqlConnection(connectionStr);
         await connection.OpenAsync();
         using var command = new MySqlCommand("""
-                    INSERT INTO finance_expenses (value, currency, description, date_, user_id)
-                    VALUES (@value, "CZK", @description, NOW(), @user_id)
+                    INSERT INTO finance_expenses (value, currency, description, date_, user_id, category_id)
+                    SELECT @value, "CZK", @description, NOW(), @user_id, id
+                    FROM finance_categories
+                    WHERE category = @category AND type = 'expense'
+                    LIMIT 1
                     RETURNING id;
                     """, connection);
         command.Parameters.AddWithValue("@value", incomeRequest.Value);
         command.Parameters.AddWithValue("@description", incomeRequest.Description);
         command.Parameters.AddWithValue("@user_id", userId);
+        command.Parameters.AddWithValue("@category", incomeRequest.Category);
 
-        return Guid.Parse((await command.ExecuteScalarAsync())!.ToString()!);
+        var newId = await command.ExecuteScalarAsync();
+        if (newId == null)
+        {
+            throw new ArgumentException("This is not a valid category.");
+        }
+        return Guid.Parse(newId.ToString()!);
+    }
+
+    public static async Task<List<FinanceCategoryResponseDto>> FinanceCategoriesAsync(string connectionStr)
+    {
+        using var connection = new MySqlConnection(connectionStr);
+        await connection.OpenAsync();
+        using var command = new MySqlCommand("""
+            SELECT category, type
+            FROM finance_categories
+            ORDER BY type, category;
+            """, connection);
+
+        using var reader = await command.ExecuteReaderAsync();
+        var results = new List<FinanceCategoryResponseDto>();
+
+        while (await reader.ReadAsync())
+        {
+            results.Add(new FinanceCategoryResponseDto
+            {
+                Category = reader.GetString("category"),
+                Type = reader.GetString("type")
+            });
+        }
+
+        return results;
     }
 
 

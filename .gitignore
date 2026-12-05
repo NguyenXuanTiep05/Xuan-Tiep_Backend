@@ -2,6 +2,7 @@
 /obj
 /publish
 .env
+.env.Development
 .vscode
 appsettings.Development.json
 

@@ -114,6 +114,10 @@ public class FinanceController : ControllerBase
 			Guid newId = await Finances.CreateFinanceIncome(_connections.Default!, CurrentUserId, request);
 			return Ok(new { message = newId });
 		}
+		catch (ArgumentException ex)
+		{
+			return BadRequest(new { message = ex.Message });
+		}
 		catch (MySqlException)
 		{
 			return StatusCode(500, new { message = "Database error." });
@@ -127,6 +131,24 @@ public class FinanceController : ControllerBase
 		{
 			Guid newId = await Finances.CreateFinanceExpense(_connections.Default!, CurrentUserId, request);
 			return Ok(new { message = newId });
+		}
+		catch (ArgumentException ex)
+		{
+			return BadRequest(new { message = ex.Message });
+		}
+		catch (MySqlException)
+		{
+			return StatusCode(500, new { message = "Database error." });
+		}
+	}
+
+	[HttpGet("categories")]
+	public async Task<IActionResult> GetFinanceCategoriesAsync()
+	{
+		try
+		{
+			var results = await Finances.FinanceCategoriesAsync(_connections.Default!);
+			return Ok(results);
 		}
 		catch (MySqlException)
 		{

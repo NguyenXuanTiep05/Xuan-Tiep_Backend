@@ -8,4 +8,5 @@ public record FinanceRecordResponseDto
 	public string Description { get; set; } = "None";
 	public DateTime Date { get; set; }
 	public required string Type { get; set; }
+	public string? Category { get; set; }
 }
